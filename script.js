@@ -11,13 +11,26 @@ import {
 let tempChart, humChart, pulseChart;
 const labels = [], tempData = [], humData = [], pulseData = [];
 const maxPoints = 20;
+let lastUpdateTime = Date.now();
+let lastValues = { temp: null, hum: null, pulse: null };
 
 // ⏰ Clock
 setInterval(() => {
   document.getElementById("clock").textContent = new Date().toLocaleTimeString();
 }, 1000);
 
-// 🔐 Login Function
+// ⏳ No data check
+setInterval(() => {
+  if (Date.now() - lastUpdateTime > 5000) {
+    document.getElementById("temp").textContent = "--";
+    document.getElementById("hum").textContent = "--";
+    document.getElementById("pulse").textContent = "--";
+    document.getElementById("pulse-alert").textContent = "⚠ No live data from device";
+    document.getElementById("pulse-alert").style.color = "gray";
+  }
+}, 5000);
+
+// 🔐 Login
 window.login = function () {
   const email = document.getElementById("email").value;
   const password = document.getElementById("password").value;
@@ -42,54 +55,24 @@ function startCharts() {
 
   tempChart = new Chart(ctx1, {
     type: 'line',
-    data: {
-      labels,
-      datasets: [{
-        label: "Temp (°C)",
-        data: tempData,
-        borderColor: "orange",
-        tension: 0.5,
-        fill: false,
-        pointRadius: 0
-      }]
-    },
+    data: { labels, datasets: [{ label: "Temp (°C)", data: tempData, borderColor: "orange", tension: 0.5, fill: false, pointRadius: 0 }] },
     options: { responsive: true, animation: false }
   });
 
   humChart = new Chart(ctx2, {
     type: 'line',
-    data: {
-      labels,
-      datasets: [{
-        label: "Humidity (%)",
-        data: humData,
-        borderColor: "blue",
-        tension: 0.5,
-        fill: false,
-        pointRadius: 0
-      }]
-    },
+    data: { labels, datasets: [{ label: "Humidity (%)", data: humData, borderColor: "blue", tension: 0.5, fill: false, pointRadius: 0 }] },
     options: { responsive: true, animation: false }
   });
 
   pulseChart = new Chart(ctx3, {
     type: 'line',
-    data: {
-      labels,
-      datasets: [{
-        label: "Pulse (BPM)",
-        data: pulseData,
-        borderColor: "red",
-        tension: 0.1, // ECG-like waveform
-        fill: false,
-        pointRadius: 0
-      }]
-    },
+    data: { labels, datasets: [{ label: "Pulse (BPM)", data: pulseData, borderColor: "red", tension: 0.1, fill: false, pointRadius: 0 }] },
     options: { responsive: true, animation: false }
   });
 }
 
-// 📥 Realtime Firebase Listener
+// 📥 Firebase Listener
 function readLiveData() {
   const sensorRef = ref(db, 'sensorData');
 
@@ -101,12 +84,27 @@ function readLiveData() {
     const hum = Number(data?.humidity) || 0;
     const pulse = Number(data?.pulse) || 0;
 
+    // Skip unrealistic readings
+    if (temp < 10 || temp > 50 || hum < 0 || hum > 100 || pulse < 30 || pulse > 200) {
+      console.warn("Skipping invalid reading:", { temp, hum, pulse });
+      return;
+    }
+
+    // Skip if values haven't changed
+    if (temp === lastValues.temp && hum === lastValues.hum && pulse === lastValues.pulse) {
+      return;
+    }
+    lastValues = { temp, hum, pulse };
+
+    // Update last data time
+    lastUpdateTime = Date.now();
+
     // Display values
     document.getElementById("temp").textContent = temp;
     document.getElementById("hum").textContent = hum;
     document.getElementById("pulse").textContent = pulse;
 
-    // Alert handling
+    // Alerts
     const alertBox = document.getElementById("pulse-alert");
     if (pulse > 0 && pulse < 60) {
       alertBox.textContent = `⚠️ Low pulse detected: ${pulse} BPM`;
@@ -117,9 +115,6 @@ function readLiveData() {
     } else {
       alertBox.textContent = "";
     }
-
-    // Skip chart update if hardware is disconnected
-    if (temp === 0 && hum === 0 && pulse === 0) return;
 
     // Update chart
     if (labels.length >= maxPoints) {
@@ -143,25 +138,9 @@ window.exportCSV = function () {
   for (let i = 0; i < labels.length; i++) {
     csv += `${labels[i]},${tempData[i]},${humData[i]},${pulseData[i]}\n`;
   }
-
   const blob = new Blob([csv], { type: "text/csv" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "iot_health_data.csv";
   link.click();
 };
-// ✅ Pulse Alert System
-const alertBox = document.getElementById("pulse-alert");
-
-if (pulse > 0 && pulse < 60) {
-  alertBox.textContent = `⚠️ Low Pulse Detected: ${pulse} BPM`;
-  alertBox.style.color = "orange";
-  alertBox.classList.add("blink");
-} else if (pulse > 100) {
-  alertBox.textContent = `⚠️ High Pulse Detected: ${pulse} BPM`;
-  alertBox.style.color = "red";
-  alertBox.classList.add("blink");
-} else {
-  alertBox.textContent = "";
-  alertBox.classList.remove("blink");
-}
