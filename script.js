@@ -8,24 +8,25 @@ import {
   onValue
 } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
 
-let tempChart, humChart, pulseChart;
-const labels = [], tempData = [], humData = [], pulseData = [];
+let pulseChart;
+const labels = [], pulseData = [];
 const maxPoints = 20;
+
 let lastUpdateTime = Date.now();
-let lastValues = { temp: null, hum: null, pulse: null };
+let lastPulse = null;
 
 // ⏰ Clock
 setInterval(() => {
-  document.getElementById("clock").textContent = new Date().toLocaleTimeString();
+  document.getElementById("clock").textContent =
+    new Date().toLocaleTimeString();
 }, 1000);
 
 // ⏳ No data check
 setInterval(() => {
   if (Date.now() - lastUpdateTime > 5000) {
-    document.getElementById("temp").textContent = "--";
-    document.getElementById("hum").textContent = "--";
     document.getElementById("pulse").textContent = "--";
-    document.getElementById("pulse-alert").textContent = "⚠ No live data from device";
+    document.getElementById("pulse-alert").textContent =
+      "⚠ No live data from device";
     document.getElementById("pulse-alert").style.color = "gray";
   }
 }, 5000);
@@ -39,7 +40,7 @@ window.login = function () {
     .then(() => {
       document.getElementById("loginSection").style.display = "none";
       document.getElementById("dashboardSection").style.display = "block";
-      startCharts();
+      startChart();
       readLiveData();
     })
     .catch((err) => {
@@ -47,70 +48,64 @@ window.login = function () {
     });
 };
 
-// 📊 Chart Setup
-function startCharts() {
-  const ctx1 = document.getElementById("tempChart").getContext("2d");
-  const ctx2 = document.getElementById("humChart").getContext("2d");
-  const ctx3 = document.getElementById("pulseChart").getContext("2d");
+// 📊 Pulse Chart Setup
+function startChart() {
+  const ctx = document.getElementById("pulseChart").getContext("2d");
 
-  tempChart = new Chart(ctx1, {
-    type: 'line',
-    data: { labels, datasets: [{ label: "Temp (°C)", data: tempData, borderColor: "orange", tension: 0.5, fill: false, pointRadius: 0 }] },
-    options: { responsive: true, animation: false }
-  });
-
-  humChart = new Chart(ctx2, {
-    type: 'line',
-    data: { labels, datasets: [{ label: "Humidity (%)", data: humData, borderColor: "blue", tension: 0.5, fill: false, pointRadius: 0 }] },
-    options: { responsive: true, animation: false }
-  });
-
-  pulseChart = new Chart(ctx3, {
-    type: 'line',
-    data: { labels, datasets: [{ label: "Pulse (BPM)", data: pulseData, borderColor: "red", tension: 0.1, fill: false, pointRadius: 0 }] },
-    options: { responsive: true, animation: false }
+  pulseChart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Pulse (BPM)",
+        data: pulseData,
+        borderColor: "red",
+        tension: 0.3,
+        fill: false,
+        pointRadius: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      animation: false,
+      scales: {
+        y: {
+          min: 30,
+          max: 200
+        }
+      }
+    }
   });
 }
 
-// 📥 Firebase Listener
+// 📥 Firebase Listener (Pulse only)
 function readLiveData() {
-  const sensorRef = ref(db, 'sensorData');
+  const sensorRef = ref(db, "sensorData");
 
   onValue(sensorRef, (snapshot) => {
     const data = snapshot.val();
+    const pulse = Number(data?.pulse) || 0;
     const now = new Date().toLocaleTimeString();
 
-    const temp = Number(data?.temperature) || 0;
-    const hum = Number(data?.humidity) || 0;
-    const pulse = Number(data?.pulse) || 0;
+    // Ignore invalid pulse values
+    if (pulse < 30 || pulse > 200) return;
 
-    // Skip unrealistic readings
-    if (temp < 10 || temp > 50 || hum < 0 || hum > 100 || pulse < 30 || pulse > 200) {
-      console.warn("Skipping invalid reading:", { temp, hum, pulse });
-      return;
-    }
+    // Ignore repeated values
+    if (pulse === lastPulse) return;
+    lastPulse = pulse;
 
-    // Skip if values haven't changed
-    if (temp === lastValues.temp && hum === lastValues.hum && pulse === lastValues.pulse) {
-      return;
-    }
-    lastValues = { temp, hum, pulse };
-
-    // Update last data time
     lastUpdateTime = Date.now();
 
-    // Display values
-    document.getElementById("temp").textContent = temp;
-    document.getElementById("hum").textContent = hum;
+    // Display pulse
     document.getElementById("pulse").textContent = pulse;
 
     // Alerts
     const alertBox = document.getElementById("pulse-alert");
-    if (pulse > 0 && pulse < 60) {
-      alertBox.textContent = `⚠️ Low pulse detected: ${pulse} BPM`;
+    if (pulse < 60) {
+      alertBox.textContent = `⚠ Low pulse detected: ${pulse} BPM`;
       alertBox.style.color = "orange";
     } else if (pulse > 100) {
-      alertBox.textContent = `⚠️ High pulse detected: ${pulse} BPM`;
+      alertBox.textContent = `⚠ High pulse detected: ${pulse} BPM`;
       alertBox.style.color = "red";
     } else {
       alertBox.textContent = "";
@@ -118,29 +113,26 @@ function readLiveData() {
 
     // Update chart
     if (labels.length >= maxPoints) {
-      labels.shift(); tempData.shift(); humData.shift(); pulseData.shift();
+      labels.shift();
+      pulseData.shift();
     }
 
     labels.push(now);
-    tempData.push(temp);
-    humData.push(hum);
     pulseData.push(pulse);
-
-    tempChart.update();
-    humChart.update();
     pulseChart.update();
   });
 }
 
-// 📤 CSV Export
+// 📤 CSV Export (Pulse only)
 window.exportCSV = function () {
-  let csv = "Time,Temperature,Humidity,Pulse\n";
+  let csv = "Time,Pulse(BPM)\n";
   for (let i = 0; i < labels.length; i++) {
-    csv += `${labels[i]},${tempData[i]},${humData[i]},${pulseData[i]}\n`;
+    csv += `${labels[i]},${pulseData[i]}\n`;
   }
+
   const blob = new Blob([csv], { type: "text/csv" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = "iot_health_data.csv";
+  link.download = "pulse_data.csv";
   link.click();
 };

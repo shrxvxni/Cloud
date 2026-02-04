@@ -10,6 +10,7 @@
   <script type="module" src="firebase-config.js"></script>
   <script type="module" src="script.js" defer></script>
 </head>
+
 <body>
   <div class="overlay">
 
@@ -27,24 +28,17 @@
       <p id="clock"></p>
       <p id="pulse-alert"></p>
 
-
+      <!-- VALUE BOX -->
       <div class="value-boxes">
-        <div>Temperature: <span id="temp">--</span> °C</div>
-        <div>Humidity: <span id="hum">--</span> %</div>
         <div>Pulse: <span id="pulse">--</span> BPM</div>
-        <audio id="beep" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" preload="auto"></audio>
-
+        <audio id="beep"
+          src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"
+          preload="auto">
+        </audio>
       </div>
 
+      <!-- CHART -->
       <div class="charts">
-        <div class="chart-box">
-          <h3>Temperature</h3>
-          <canvas id="tempChart"></canvas>
-        </div>
-        <div class="chart-box">
-          <h3>Humidity</h3>
-          <canvas id="humChart"></canvas>
-        </div>
         <div class="chart-box">
           <h3>Pulse</h3>
           <canvas id="pulseChart"></canvas>
