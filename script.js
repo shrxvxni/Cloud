@@ -9,19 +9,20 @@ import {
 } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
 
 let pulseChart;
-const labels = [], pulseData = [];
+const labels = [];
+const pulseData = [];
 const maxPoints = 20;
 
 let lastUpdateTime = Date.now();
 let lastPulse = null;
 
-// ⏰ Clock
+// ⏰ Live Clock
 setInterval(() => {
   document.getElementById("clock").textContent =
     new Date().toLocaleTimeString();
 }, 1000);
 
-// ⏳ No data check
+// ⏳ No Data Warning
 setInterval(() => {
   if (Date.now() - lastUpdateTime > 5000) {
     document.getElementById("pulse").textContent = "--";
@@ -48,14 +49,14 @@ window.login = function () {
     });
 };
 
-// 📊 Pulse Chart Setup
+// 📊 Pulse Chart
 function startChart() {
   const ctx = document.getElementById("pulseChart").getContext("2d");
 
   pulseChart = new Chart(ctx, {
     type: "line",
     data: {
-      labels,
+      labels: labels,
       datasets: [{
         label: "Pulse (BPM)",
         data: pulseData,
@@ -78,7 +79,7 @@ function startChart() {
   });
 }
 
-// 📥 Firebase Listener (Pulse only)
+// 📥 Firebase Pulse Listener
 function readLiveData() {
   const sensorRef = ref(db, "sensorData");
 
@@ -87,16 +88,12 @@ function readLiveData() {
     const pulse = Number(data?.pulse) || 0;
     const now = new Date().toLocaleTimeString();
 
-    // Ignore invalid pulse values
     if (pulse < 30 || pulse > 200) return;
-
-    // Ignore repeated values
     if (pulse === lastPulse) return;
-    lastPulse = pulse;
 
+    lastPulse = pulse;
     lastUpdateTime = Date.now();
 
-    // Display pulse
     document.getElementById("pulse").textContent = pulse;
 
     // Alerts
@@ -111,7 +108,7 @@ function readLiveData() {
       alertBox.textContent = "";
     }
 
-    // Update chart
+    // Chart update
     if (labels.length >= maxPoints) {
       labels.shift();
       pulseData.shift();
@@ -123,7 +120,7 @@ function readLiveData() {
   });
 }
 
-// 📤 CSV Export (Pulse only)
+// 📤 Export CSV
 window.exportCSV = function () {
   let csv = "Time,Pulse(BPM)\n";
   for (let i = 0; i < labels.length; i++) {

@@ -4,8 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>IoT Health Monitor</title>
+
   <link rel="stylesheet" href="style.css" />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
+
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script type="module" src="firebase-config.js"></script>
   <script type="module" src="script.js" defer></script>
@@ -14,7 +16,7 @@
 <body>
   <div class="overlay">
 
-    <!-- LOGIN SECTION -->
+    <!-- LOGIN -->
     <div class="login-container" id="loginSection">
       <h1>Login</h1>
       <input type="email" id="email" placeholder="Email" />
@@ -22,13 +24,13 @@
       <button onclick="login()">Login</button>
     </div>
 
-    <!-- DASHBOARD SECTION -->
+    <!-- DASHBOARD -->
     <div id="dashboardSection" style="display: none;">
       <h1>Health Monitoring Dashboard</h1>
+
       <p id="clock"></p>
       <p id="pulse-alert"></p>
 
-      <!-- VALUE BOX -->
       <div class="value-boxes">
         <div>Pulse: <span id="pulse">--</span> BPM</div>
         <audio id="beep"
@@ -37,7 +39,6 @@
         </audio>
       </div>
 
-      <!-- CHART -->
       <div class="charts">
         <div class="chart-box">
           <h3>Pulse</h3>
