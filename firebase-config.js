@@ -1,21 +1,18 @@
-// firebase-config.js
-import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
-import { getDatabase } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
 
 // Your web app's Firebase configuration
-  const firebaseConfig = {
-    apiKey: "AIzaSyCSJoXurbQSGyPhMYI4qL7VmuiQ_5sLQAA",
-    authDomain: "iot-health-monitoring-sy-ed011.firebaseapp.com",
-    databaseURL: "https://iot-health-monitoring-sy-ed011-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "iot-health-monitoring-sy-ed011",
-    storageBucket: "iot-health-monitoring-sy-ed011.firebasestorage.app",
-    messagingSenderId: "430526451837",
-    appId: "1:430526451837:web:f7c4b5ded1d18b2f396114"
-  };
-  
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
-const auth = getAuth(app);
+const firebaseConfig = {
+  apiKey: "AIzaSyCSJoXurbQSGyPhMYI4qL7VmuiQ_5sLQAA",
+  authDomain: "iot-health-monitoring-sy-ed011.firebaseapp.com",
+  databaseURL: "https://iot-health-monitoring-sy-ed011-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "iot-health-monitoring-sy-ed011",
+  storageBucket: "iot-health-monitoring-sy-ed011.firebasestorage.app",
+  messagingSenderId: "430526451837",
+  appId: "1:430526451837:web:f7c4b5ded1d18b2f396114"
+};
 
-export { db, auth };
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
