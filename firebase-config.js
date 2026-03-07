@@ -9,13 +9,13 @@ import { getDatabase } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-
 
 // Your Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyCSJoXurbQSGyPhMYI4qL7VmuiQ_5sLQAA",
-  authDomain: "iot-health-monitoring-sy-ed011.firebaseapp.com",
-  databaseURL: "https://iot-health-monitoring-sy-ed011-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "iot-health-monitoring-sy-ed011",
-  storageBucket: "iot-health-monitoring-sy-ed011.firebasestorage.app",
-  messagingSenderId: "430526451837",
-  appId: "1:430526451837:web:f7c4b5ded1d18b2f396114"
+  apiKey: "AIzaSyDULS3tEWTjw5dBcZftUqJ3cnt6lFX7FGA",
+  authDomain: "cloud-monitoring-system-d513d.firebaseapp.com",
+  databaseURL: "https://cloud-monitoring-system-d513d-default-rtdb.firebaseio.com",
+  projectId: "cloud-monitoring-system-d513d",
+  storageBucket: "cloud-monitoring-system-d513d.firebasestorage.app",
+  messagingSenderId: "609225217720",
+  appId: "1:609225217720:web:31e8a1f6e098229db4c64d"
 };
 
 // Initialize Firebase
