@@ -1,54 +1,96 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
+
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>IoT Health Monitor</title>
 
-  <link rel="stylesheet" href="style.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
+<meta charset="UTF-8">
+<title>Cloud Health Monitoring Dashboard</title>
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script type="module" src="firebase-config.js"></script>
-  <script type="module" src="script.js" defer></script>
+<link rel="stylesheet" href="style.css">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 </head>
 
 <body>
-  <div class="overlay">
 
-    <!-- LOGIN -->
-    <div class="login-container" id="loginSection">
-      <h1>Login</h1>
-      <input type="email" id="email" placeholder="Email" />
-      <input type="password" id="password" placeholder="Password" />
-      <button onclick="login()">Login</button>
-    </div>
+<div class="overlay">
 
-    <!-- DASHBOARD -->
-    <div id="dashboardSection" style="display: none;">
-      <h1>Health Monitoring Dashboard</h1>
+<!-- LOGIN -->
 
-      <p id="clock"></p>
-      <p id="pulse-alert"></p>
+<div class="login-container" id="loginPage">
 
-      <div class="value-boxes">
-        <div>Pulse: <span id="pulse">--</span> BPM</div>
-        <audio id="beep"
-          src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"
-          preload="auto">
-        </audio>
-      </div>
+<h2>Login</h2>
 
-      <div class="charts">
-        <div class="chart-box">
-          <h3>Pulse</h3>
-          <canvas id="pulseChart"></canvas>
-        </div>
-      </div>
+<input type="email" id="email" placeholder="Enter Email">
+<input type="password" id="password" placeholder="Enter Password">
 
-      <button onclick="exportCSV()">Export CSV</button>
-    </div>
+<button onclick="login()">Login</button>
 
-  </div>
+<p id="loginError"></p>
+
+</div>
+
+
+<!-- DASHBOARD -->
+
+<div id="dashboard" style="display:none">
+
+<h1>Cloud Health Monitoring Dashboard</h1>
+
+<p>Timestamp : <span id="timestamp"></span></p>
+
+<div class="value-boxes">
+
+<div>
+Current BPM :
+<span id="bpm">--</span>
+</div>
+
+<div>
+Health Condition :
+<span id="status">Waiting</span>
+</div>
+
+<div>
+PPG Stability :
+<span id="stability">--</span>
+</div>
+
+</div>
+
+<p id="pulse-alert"></p>
+
+
+<!-- LIVE GRAPH -->
+
+<div class="chart-box">
+
+<h3>Live PPG Waveform</h3>
+
+<canvas id="ppgChart"></canvas>
+
+</div>
+
+
+<!-- TODAY SUMMARY -->
+
+<h3>Today's Hourly Health Summary</h3>
+
+<ul id="hourlySummary"></ul>
+
+<button onclick="exportSummaryPDF()">Export Today Summary PDF</button>
+
+</div>
+
+</div>
+
+
+<audio id="alarm">
+<source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg">
+</audio>
+
+<script type="module" src="script.js"></script>
+
 </body>
 </html>

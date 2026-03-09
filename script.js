@@ -1,166 +1,283 @@
+/* FIREBASE IMPORT */
+
 import { auth, db } from "./firebase-config.js";
 
 import { signInWithEmailAndPassword }
 from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
 
-import { ref, onValue }
+import { ref, onValue, set }
 from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
 
-let pulseChart;
 
-const labels = [];
-const waveform = [];
+/* LOGIN */
 
-const maxPoints = 50;
-
-let lastUpdateTime = Date.now();
-
-
-// CLOCK
-setInterval(()=>{
- document.getElementById("clock").textContent =
- new Date().toLocaleTimeString();
-},1000);
-
-
-// DEVICE OFFLINE WARNING
-setInterval(()=>{
-
- if(Date.now()-lastUpdateTime>5000){
-
-  document.getElementById("pulse").textContent="--";
-
-  const alertBox=document.getElementById("pulse-alert");
-  alertBox.textContent="⚠ No live data from device";
-  alertBox.style.color="gray";
-
- }
-
-},5000);
-
-
-// LOGIN
 window.login=function(){
 
- const email=document.getElementById("email").value;
- const password=document.getElementById("password").value;
+let email=document.getElementById("email").value
+let password=document.getElementById("password").value
 
- signInWithEmailAndPassword(auth,email,password)
+signInWithEmailAndPassword(auth,email,password)
 
- .then(()=>{
+.then(()=>{
 
-  document.getElementById("loginSection").style.display="none";
-  document.getElementById("dashboardSection").style.display="block";
+document.getElementById("loginPage").style.display="none"
+document.getElementById("dashboard").style.display="block"
 
-  startChart();
-  readLiveData();
+startClock()
+startMonitoring()
+loadTodaySummary()
 
- })
+})
 
- .catch((err)=>{
-  alert("Login Failed: "+err.message);
- });
+.catch((error)=>{
 
-};
+document.getElementById("loginError").innerText=error.message
 
-
-// CHART
-function startChart(){
-
- const ctx=document.getElementById("pulseChart").getContext("2d");
-
- pulseChart=new Chart(ctx,{
-
-  type:"line",
-
-  data:{
-   labels:labels,
-   datasets:[{
-    label:"Pulse Waveform",
-    data:waveform,
-    borderColor:"red",
-    tension:0.25,
-    fill:false,
-    pointRadius:0
-   }]
-  },
-
-  options:{
-   responsive:true,
-   animation:false,
-   scales:{
-    y:{
-     min:300,
-     max:800
-    }
-   }
-  }
-
- });
+})
 
 }
 
 
-// FIREBASE LISTENER
-function readLiveData(){
 
- const sensorRef=ref(db,"sensorData");
+/* LIVE TIMESTAMP */
 
- onValue(sensorRef,(snapshot)=>{
+function startClock(){
 
-  const data=snapshot.val();
+setInterval(()=>{
 
-  if(!data) return;
+let now=new Date()
 
-  const pulse=data.pulse;
-  const signal=data.signal;
+document.getElementById("timestamp").innerText=now.toLocaleString()
 
-  lastUpdateTime=Date.now();
-
-  // BPM DISPLAY
-  if(pulse>=30 && pulse<=200){
-
-   document.getElementById("pulse").textContent=pulse;
-
-  }
-
-  const time=new Date().toLocaleTimeString();
-
-  if(labels.length>=maxPoints){
-
-   labels.shift();
-   waveform.shift();
-
-  }
-
-  labels.push(time);
-  waveform.push(signal);
-
-  pulseChart.update();
-
- });
+},1000)
 
 }
 
 
-// EXPORT CSV
-window.exportCSV=function(){
 
- let csv="Time,Signal\n";
+/* UI ELEMENTS */
 
- for(let i=0;i<labels.length;i++){
+const bpmText=document.getElementById("bpm")
+const statusText=document.getElementById("status")
+const stabilityText=document.getElementById("stability")
+const alertText=document.getElementById("pulse-alert")
+const alarm=document.getElementById("alarm")
 
-  csv+=`${labels[i]},${waveform[i]}\n`;
 
- }
 
- const blob=new Blob([csv],{type:"text/csv"});
+/* GRAPH */
 
- const link=document.createElement("a");
+const ctx=document.getElementById("ppgChart").getContext("2d")
 
- link.href=URL.createObjectURL(blob);
- link.download="pulse_waveform.csv";
+let chart=new Chart(ctx,{
+type:"line",
+data:{
+labels:[],
+datasets:[{
+label:"PPG",
+data:[],
+borderColor:"green",
+borderWidth:2,
+pointRadius:0
+}]
+},
+options:{
+animation:false,
+scales:{y:{min:0,max:1023}}
+}
+})
 
- link.click();
 
-};
+
+/* REALTIME SENSOR DATA */
+
+let currentStatus="Normal"
+
+function startMonitoring(){
+
+const bpmRef=ref(db,"sensor/bpm")
+const ppgRef=ref(db,"sensor/ppg")
+
+onValue(bpmRef,(snapshot)=>{
+
+let bpm=snapshot.val()
+
+if(bpm!=null){
+
+updateBPM(bpm)
+
+}
+
+})
+
+
+onValue(ppgRef,(snapshot)=>{
+
+let ppg=snapshot.val()
+
+if(ppg!=null){
+
+updateWave(ppg)
+
+}
+
+})
+
+
+/* STORE DATA EVERY HOUR */
+
+setInterval(saveHourlyReport,3600000)
+
+}
+
+
+
+/* UPDATE WAVE */
+
+function updateWave(ppg){
+
+chart.data.labels.push("")
+chart.data.datasets[0].data.push(ppg)
+
+if(chart.data.labels.length>80){
+
+chart.data.labels.shift()
+chart.data.datasets[0].data.shift()
+
+}
+
+chart.update()
+
+}
+
+
+
+/* BPM STATUS */
+
+function updateBPM(bpm){
+
+bpmText.innerText=bpm
+
+let status="Normal"
+let stability="Stable"
+
+if(bpm<60){
+
+status="Bradycardia"
+stability="Unstable"
+
+alertText.innerText="⚠ Low BPM Alert"
+alarm.play()
+
+}
+
+else if(bpm>100){
+
+status="Tachycardia"
+stability="Unstable"
+
+alertText.innerText="⚠ High BPM Alert"
+alarm.play()
+
+}
+
+else{
+
+alertText.innerText="PPG Stable"
+
+}
+
+currentStatus=status
+
+statusText.innerText=status
+stabilityText.innerText=stability
+
+}
+
+
+
+/* SAVE HOURLY DATA */
+
+function saveHourlyReport(){
+
+let now=new Date()
+
+let date=now.toISOString().split("T")[0]
+let hour=now.getHours()
+
+set(ref(db,"reports/"+date+"/"+hour),{
+
+bpm:bpmText.innerText,
+status:currentStatus,
+timestamp:now.toLocaleString()
+
+})
+
+}
+
+
+
+/* LOAD TODAY SUMMARY */
+
+function loadTodaySummary(){
+
+let today=new Date().toISOString().split("T")[0]
+
+const reportRef=ref(db,"reports/"+today)
+
+onValue(reportRef,(snapshot)=>{
+
+const summary=document.getElementById("hourlySummary")
+
+summary.innerHTML=""
+
+snapshot.forEach((child)=>{
+
+let data=child.val()
+
+let li=document.createElement("li")
+
+li.innerText=child.key+":00 - "+data.status+" (BPM "+data.bpm+")"
+
+summary.appendChild(li)
+
+/* EXPORT TODAY SUMMARY PDF */
+
+window.exportSummaryPDF = function(){
+
+const { jsPDF } = window.jspdf
+
+let doc = new jsPDF()
+
+let today = new Date().toISOString().split("T")[0]
+
+doc.setFontSize(16)
+doc.text("Cloud Health Monitoring Dashboard",20,20)
+
+doc.setFontSize(12)
+doc.text("Date : "+today,20,35)
+
+doc.text("Hour      BPM      Health Condition",20,55)
+doc.text("---------------------------------------",20,60)
+
+const summaryList = document.querySelectorAll("#hourlySummary li")
+
+let y = 75
+
+summaryList.forEach(item => {
+
+doc.text(item.innerText,20,y)
+
+y += 10
+
+})
+
+doc.save("Today_Health_Summary.pdf")
+
+}
+
+})
+
+})
+
+}
