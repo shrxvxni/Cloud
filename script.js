@@ -1,283 +1,175 @@
 /* FIREBASE IMPORT */
-
 import { auth, db } from "./firebase-config.js";
-
-import { signInWithEmailAndPassword }
-from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
-
-import { ref, onValue, set }
-from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
-
+import { signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+import { ref, onValue, set } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
 
 /* LOGIN */
+window.login = function () {
+  let email = document.getElementById("email").value;
+  let password = document.getElementById("password").value;
 
-window.login=function(){
+  signInWithEmailAndPassword(auth, email, password)
+    .then(() => {
+      document.getElementById("loginPage").style.display = "none";
+      document.getElementById("dashboard").style.display = "block";
 
-let email=document.getElementById("email").value
-let password=document.getElementById("password").value
-
-signInWithEmailAndPassword(auth,email,password)
-
-.then(()=>{
-
-document.getElementById("loginPage").style.display="none"
-document.getElementById("dashboard").style.display="block"
-
-startClock()
-startMonitoring()
-loadTodaySummary()
-
-})
-
-.catch((error)=>{
-
-document.getElementById("loginError").innerText=error.message
-
-})
-
-}
-
-
+      startClock();
+      startMonitoring();
+      loadTodaySummary();
+    })
+    .catch((error) => {
+      document.getElementById("loginError").innerText = error.message;
+    });
+};
 
 /* LIVE TIMESTAMP */
-
-function startClock(){
-
-setInterval(()=>{
-
-let now=new Date()
-
-document.getElementById("timestamp").innerText=now.toLocaleString()
-
-},1000)
-
+function startClock() {
+  setInterval(() => {
+    let now = new Date();
+    document.getElementById("timestamp").innerText = now.toLocaleString();
+  }, 1000);
 }
-
-
 
 /* UI ELEMENTS */
-
-const bpmText=document.getElementById("bpm")
-const statusText=document.getElementById("status")
-const stabilityText=document.getElementById("stability")
-const alertText=document.getElementById("pulse-alert")
-const alarm=document.getElementById("alarm")
-
-
+const bpmText = document.getElementById("bpm");
+const statusText = document.getElementById("status");
+const stabilityText = document.getElementById("stability");
+const alertText = document.getElementById("pulse-alert");
+const alarm = document.getElementById("alarm");
 
 /* GRAPH */
-
-const ctx=document.getElementById("ppgChart").getContext("2d")
-
-let chart=new Chart(ctx,{
-type:"line",
-data:{
-labels:[],
-datasets:[{
-label:"PPG",
-data:[],
-borderColor:"green",
-borderWidth:2,
-pointRadius:0
-}]
-},
-options:{
-animation:false,
-scales:{y:{min:0,max:1023}}
-}
-})
-
-
+const ctx = document.getElementById("ppgChart").getContext("2d");
+let chart = new Chart(ctx, {
+  type: "line",
+  data: {
+    labels: [],
+    datasets: [{
+      label: "PPG",
+      data: [],
+      borderColor: "green",
+      borderWidth: 2,
+      pointRadius: 0
+    }]
+  },
+  options: {
+    animation: false,
+    scales: { y: { min: 0, max: 1023 } }
+  }
+});
 
 /* REALTIME SENSOR DATA */
+let currentStatus = "Normal";
 
-let currentStatus="Normal"
+function startMonitoring() {
+  const bpmRef = ref(db, "sensor/bpm");
+  const ppgRef = ref(db, "sensor/ppg");
 
-function startMonitoring(){
+  onValue(bpmRef, (snapshot) => {
+    let bpm = snapshot.val();
+    if (bpm != null) updateBPM(bpm);
+  });
 
-const bpmRef=ref(db,"sensor/bpm")
-const ppgRef=ref(db,"sensor/ppg")
+  onValue(ppgRef, (snapshot) => {
+    let ppg = snapshot.val();
+    if (ppg != null) updateWave(ppg);
+  });
 
-onValue(bpmRef,(snapshot)=>{
-
-let bpm=snapshot.val()
-
-if(bpm!=null){
-
-updateBPM(bpm)
-
+  // Store data every hour
+  setInterval(saveHourlyReport, 3600000);
 }
-
-})
-
-
-onValue(ppgRef,(snapshot)=>{
-
-let ppg=snapshot.val()
-
-if(ppg!=null){
-
-updateWave(ppg)
-
-}
-
-})
-
-
-/* STORE DATA EVERY HOUR */
-
-setInterval(saveHourlyReport,3600000)
-
-}
-
-
 
 /* UPDATE WAVE */
+function updateWave(ppg) {
+  chart.data.labels.push("");
+  chart.data.datasets[0].data.push(ppg);
 
-function updateWave(ppg){
+  if (chart.data.labels.length > 80) {
+    chart.data.labels.shift();
+    chart.data.datasets[0].data.shift();
+  }
 
-chart.data.labels.push("")
-chart.data.datasets[0].data.push(ppg)
-
-if(chart.data.labels.length>80){
-
-chart.data.labels.shift()
-chart.data.datasets[0].data.shift()
-
+  chart.update();
 }
-
-chart.update()
-
-}
-
-
 
 /* BPM STATUS */
+function updateBPM(bpm) {
+  bpmText.innerText = bpm;
 
-function updateBPM(bpm){
+  let status = "Normal";
+  let stability = "Stable";
 
-bpmText.innerText=bpm
+  if (bpm < 60) {
+    status = "Bradycardia";
+    stability = "Unstable";
+    alertText.innerText = "⚠ Low BPM Alert";
+    alarm.play();
+  } else if (bpm > 100) {
+    status = "Tachycardia";
+    stability = "Unstable";
+    alertText.innerText = "⚠ High BPM Alert";
+    alarm.play();
+  } else {
+    alertText.innerText = "PPG Stable";
+  }
 
-let status="Normal"
-let stability="Stable"
-
-if(bpm<60){
-
-status="Bradycardia"
-stability="Unstable"
-
-alertText.innerText="⚠ Low BPM Alert"
-alarm.play()
-
+  currentStatus = status;
+  statusText.innerText = status;
+  stabilityText.innerText = stability;
 }
-
-else if(bpm>100){
-
-status="Tachycardia"
-stability="Unstable"
-
-alertText.innerText="⚠ High BPM Alert"
-alarm.play()
-
-}
-
-else{
-
-alertText.innerText="PPG Stable"
-
-}
-
-currentStatus=status
-
-statusText.innerText=status
-stabilityText.innerText=stability
-
-}
-
-
 
 /* SAVE HOURLY DATA */
+function saveHourlyReport() {
+  let now = new Date();
+  let date = now.toISOString().split("T")[0];
+  let hour = now.getHours();
 
-function saveHourlyReport(){
-
-let now=new Date()
-
-let date=now.toISOString().split("T")[0]
-let hour=now.getHours()
-
-set(ref(db,"reports/"+date+"/"+hour),{
-
-bpm:bpmText.innerText,
-status:currentStatus,
-timestamp:now.toLocaleString()
-
-})
-
+  set(ref(db, "reports/" + date + "/" + hour), {
+    bpm: bpmText.innerText,
+    status: currentStatus,
+    timestamp: now.toLocaleString()
+  });
 }
-
-
 
 /* LOAD TODAY SUMMARY */
+function loadTodaySummary() {
+  let today = new Date().toISOString().split("T")[0];
+  const reportRef = ref(db, "reports/" + today);
 
-function loadTodaySummary(){
+  onValue(reportRef, (snapshot) => {
+    const summary = document.getElementById("hourlySummary");
+    summary.innerHTML = "";
 
-let today=new Date().toISOString().split("T")[0]
-
-const reportRef=ref(db,"reports/"+today)
-
-onValue(reportRef,(snapshot)=>{
-
-const summary=document.getElementById("hourlySummary")
-
-summary.innerHTML=""
-
-snapshot.forEach((child)=>{
-
-let data=child.val()
-
-let li=document.createElement("li")
-
-li.innerText=child.key+":00 - "+data.status+" (BPM "+data.bpm+")"
-
-summary.appendChild(li)
+    snapshot.forEach((child) => {
+      let data = child.val();
+      let li = document.createElement("li");
+      li.innerText = child.key + ":00 - " + data.status + " (BPM " + data.bpm + ")";
+      summary.appendChild(li);
+    });
+  });
+}
 
 /* EXPORT TODAY SUMMARY PDF */
+window.exportSummaryPDF = function () {
+  const { jsPDF } = window.jspdf;
+  let doc = new jsPDF();
 
-window.exportSummaryPDF = function(){
+  let today = new Date().toISOString().split("T")[0];
 
-const { jsPDF } = window.jspdf
+  doc.setFontSize(16);
+  doc.text("Cloud Health Monitoring Dashboard", 20, 20);
 
-let doc = new jsPDF()
+  doc.setFontSize(12);
+  doc.text("Date : " + today, 20, 35);
+  doc.text("Hour      BPM      Health Condition", 20, 55);
+  doc.text("---------------------------------------", 20, 60);
 
-let today = new Date().toISOString().split("T")[0]
+  const summaryList = document.querySelectorAll("#hourlySummary li");
+  let y = 75;
 
-doc.setFontSize(16)
-doc.text("Cloud Health Monitoring Dashboard",20,20)
+  summaryList.forEach(item => {
+    doc.text(item.innerText, 20, y);
+    y += 10;
+  });
 
-doc.setFontSize(12)
-doc.text("Date : "+today,20,35)
-
-doc.text("Hour      BPM      Health Condition",20,55)
-doc.text("---------------------------------------",20,60)
-
-const summaryList = document.querySelectorAll("#hourlySummary li")
-
-let y = 75
-
-summaryList.forEach(item => {
-
-doc.text(item.innerText,20,y)
-
-y += 10
-
-})
-
-doc.save("Today_Health_Summary.pdf")
-
-}
-
-})
-
-})
-
-}
+  doc.save("Today_Health_Summary.pdf");
+};

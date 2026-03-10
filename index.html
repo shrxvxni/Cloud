@@ -1,96 +1,59 @@
 <!DOCTYPE html>
 <html>
-
 <head>
+  <meta charset="UTF-8">
+  <title>Cloud Health Monitoring Dashboard</title>
+  <link rel="stylesheet" href="style.css">
 
-<meta charset="UTF-8">
-<title>Cloud Health Monitoring Dashboard</title>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-<link rel="stylesheet" href="style.css">
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
-
 <body>
+  <div class="overlay">
 
-<div class="overlay">
+    <!-- LOGIN -->
+    <div class="login-container" id="loginPage">
+      <h2>Login</h2>
+      <input type="email" id="email" placeholder="Enter Email">
+      <input type="password" id="password" placeholder="Enter Password">
+      <button onclick="login()">Login</button>
+      <p id="loginError"></p>
+    </div>
 
-<!-- LOGIN -->
+    <!-- DASHBOARD -->
+    <div id="dashboard" style="display:none">
+      <h1>Cloud Health Monitoring Dashboard</h1>
+      <p>Timestamp : <span id="timestamp"></span></p>
 
-<div class="login-container" id="loginPage">
+      <div class="value-boxes">
+        <div>Current BPM : <span id="bpm">--</span></div>
+        <div>Health Condition : <span id="status">Waiting</span></div>
+        <div>PPG Stability : <span id="stability">--</span></div>
+      </div>
 
-<h2>Login</h2>
+      <p id="pulse-alert"></p>
 
-<input type="email" id="email" placeholder="Enter Email">
-<input type="password" id="password" placeholder="Enter Password">
+      <!-- LIVE GRAPH -->
+      <div class="chart-box">
+        <h3>Live PPG Waveform</h3>
+        <canvas id="ppgChart"></canvas>
+      </div>
 
-<button onclick="login()">Login</button>
+      <!-- TODAY SUMMARY -->
+      <h3>Today's Hourly Health Summary</h3>
+      <ul id="hourlySummary"></ul>
+      <button onclick="exportSummaryPDF()">Export Today Summary PDF</button>
+    </div>
+  </div>
 
-<p id="loginError"></p>
+  <audio id="alarm">
+    <source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg">
+  </audio>
 
-</div>
-
-
-<!-- DASHBOARD -->
-
-<div id="dashboard" style="display:none">
-
-<h1>Cloud Health Monitoring Dashboard</h1>
-
-<p>Timestamp : <span id="timestamp"></span></p>
-
-<div class="value-boxes">
-
-<div>
-Current BPM :
-<span id="bpm">--</span>
-</div>
-
-<div>
-Health Condition :
-<span id="status">Waiting</span>
-</div>
-
-<div>
-PPG Stability :
-<span id="stability">--</span>
-</div>
-
-</div>
-
-<p id="pulse-alert"></p>
-
-
-<!-- LIVE GRAPH -->
-
-<div class="chart-box">
-
-<h3>Live PPG Waveform</h3>
-
-<canvas id="ppgChart"></canvas>
-
-</div>
-
-
-<!-- TODAY SUMMARY -->
-
-<h3>Today's Hourly Health Summary</h3>
-
-<ul id="hourlySummary"></ul>
-
-<button onclick="exportSummaryPDF()">Export Today Summary PDF</button>
-
-</div>
-
-</div>
-
-
-<audio id="alarm">
-<source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg">
-</audio>
-
-<script type="module" src="script.js"></script>
-
+  <!-- Main Script -->
+  <script type="module" src="script.js"></script>
 </body>
 </html>
