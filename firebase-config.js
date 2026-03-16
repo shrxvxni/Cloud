@@ -5,13 +5,12 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth
 import { getDatabase } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDULS3tEWTjw5dBcZftUqJ3cnt6lFX7FGA",
-  authDomain: "cloud-monitoring-system-d513d.firebaseapp.com",
-  databaseURL: "https://cloud-monitoring-system-d513d-default-rtdb.firebaseio.com",
-  projectId: "cloud-monitoring-system-d513d",
-  storageBucket: "cloud-monitoring-system-d513d.appspot.com",
-  messagingSenderId: "609225217720",
-  appId: "1:609225217720:web:31e8a1f6e098229db4c64d"
+  apiKey: "AIzaSyCrKEAewWppB2GUJHmDpZOrR_FHvO5vIzI",
+  authDomain: "cloud-ce834.firebaseapp.com",
+  projectId: "cloud-ce834",
+  storageBucket: "cloud-ce834.firebasestorage.app",
+  messagingSenderId: "849024492924",
+  appId: "1:849024492924:web:38b18893a7527e5457b0f9"
 };
 
 const app = initializeApp(firebaseConfig);
