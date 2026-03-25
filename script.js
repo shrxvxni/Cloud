@@ -11,6 +11,9 @@ let currentStatus = "Normal";
 /* 🔥 SMOOTHING BUFFER */
 let smoothBuffer = [];
 
+/* 🔥 LAST DATA TIME (for connection check) */
+let lastUpdateTime = Date.now();
+
 /* WAIT FOR PAGE LOAD */
 document.addEventListener("DOMContentLoaded", () => {
 
@@ -32,7 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
         borderColor: "lime",
         borderWidth: 3,
         pointRadius: 0,
-        tension: 0.4   // 🔥 smooth curve
+        tension: 0.4
       }]
     },
     options: {
@@ -44,7 +47,7 @@ document.addEventListener("DOMContentLoaded", () => {
       scales: {
         x: { display: false },
         y: {
-          min: 200,   // 🔥 tighter range = smoother look
+          min: 200,
           max: 800
         }
       }
@@ -93,16 +96,36 @@ function startMonitoring() {
   onValue(bpmRef, (snapshot) => {
 
     let bpm = snapshot.val();
-    if (bpm != null) updateBPM(bpm);
+
+    if (bpm != null) {
+      lastUpdateTime = Date.now();
+      updateBPM(bpm);
+    }
 
   });
 
   onValue(ppgRef, (snapshot) => {
 
     let ppg = snapshot.val();
-    if (ppg != null) updateWave(ppg);
+
+    if (ppg != null) {
+      lastUpdateTime = Date.now();
+      updateWave(ppg);
+    }
 
   });
+
+  // 🔥 NO SIGNAL DETECTION
+  setInterval(() => {
+
+    if (Date.now() - lastUpdateTime > 5000) {
+      bpmText.innerText = "--";
+      statusText.innerText = "No Signal";
+      stabilityText.innerText = "Disconnected";
+      alertText.innerText = "⚠ Sensor not connected";
+    }
+
+  }, 2000);
 }
 
 /* 🔥 SMOOTH WAVEFORM */
@@ -110,7 +133,6 @@ function updateWave(ppg) {
 
   if (!chart) return;
 
-  // Moving average smoothing
   smoothBuffer.push(ppg);
   if (smoothBuffer.length > 5) smoothBuffer.shift();
 
@@ -127,8 +149,10 @@ function updateWave(ppg) {
   chart.update();
 }
 
-/* 🔥 LOG ONLY ABNORMAL EVENTS */
+/* 🔥 LOG ONLY VALID ABNORMAL EVENTS */
 function logAbnormalEvent(bpm, status) {
+
+  if (bpm === 0 || bpm === null) return; // ❌ prevent fake logs
 
   let now = new Date();
   let date = now.toISOString().split("T")[0];
@@ -146,6 +170,8 @@ function logAbnormalEvent(bpm, status) {
 
 /* UPDATE BPM + STATUS */
 function updateBPM(bpm) {
+
+  if (bpm === 0 || bpm === null) return; // ❌ ignore invalid BPM
 
   bpmText.innerText = bpm;
 
@@ -186,7 +212,7 @@ function updateBPM(bpm) {
   stabilityText.innerText = stability;
 }
 
-/* 🔥 LOAD ALERT HISTORY (ONLY ABNORMAL EVENTS) */
+/* 🔥 LOAD ALERT HISTORY */
 function loadTodaySummary() {
 
   let today = new Date().toISOString().split("T")[0];
@@ -218,7 +244,7 @@ function loadTodaySummary() {
   });
 }
 
-/* EXPORT PDF REPORT */
+/* EXPORT PDF */
 window.exportSummaryPDF = function () {
 
   const { jsPDF } = window.jspdf;
