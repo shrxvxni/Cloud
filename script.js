@@ -8,6 +8,9 @@ let bpmText, statusText, stabilityText, alertText, alarm;
 let chart;
 let currentStatus = "Normal";
 
+/* 🔥 SMOOTHING BUFFER */
+let smoothBuffer = [];
+
 /* WAIT FOR PAGE LOAD */
 document.addEventListener("DOMContentLoaded", () => {
 
@@ -26,18 +29,23 @@ document.addEventListener("DOMContentLoaded", () => {
       datasets: [{
         label: "PPG Signal",
         data: [],
-        borderColor: "green",
-        borderWidth: 2,
-        pointRadius: 0
+        borderColor: "lime",
+        borderWidth: 3,
+        pointRadius: 0,
+        tension: 0.4   // 🔥 smooth curve
       }]
     },
     options: {
       animation: false,
       responsive: true,
+      plugins: {
+        legend: { display: false }
+      },
       scales: {
+        x: { display: false },
         y: {
-          min: 0,
-          max: 1023
+          min: 200,   // 🔥 tighter range = smoother look
+          max: 800
         }
       }
     }
@@ -85,7 +93,6 @@ function startMonitoring() {
   onValue(bpmRef, (snapshot) => {
 
     let bpm = snapshot.val();
-
     if (bpm != null) updateBPM(bpm);
 
   });
@@ -93,30 +100,48 @@ function startMonitoring() {
   onValue(ppgRef, (snapshot) => {
 
     let ppg = snapshot.val();
-
     if (ppg != null) updateWave(ppg);
 
   });
-
-  setInterval(saveHourlyReport, 3600000);
-
 }
 
-/* UPDATE WAVEFORM */
+/* 🔥 SMOOTH WAVEFORM */
 function updateWave(ppg) {
 
   if (!chart) return;
 
-  chart.data.labels.push("");
-  chart.data.datasets[0].data.push(ppg);
+  // Moving average smoothing
+  smoothBuffer.push(ppg);
+  if (smoothBuffer.length > 5) smoothBuffer.shift();
 
-  if (chart.data.labels.length > 80) {
+  let avg = smoothBuffer.reduce((a, b) => a + b, 0) / smoothBuffer.length;
+
+  chart.data.labels.push("");
+  chart.data.datasets[0].data.push(avg);
+
+  if (chart.data.labels.length > 100) {
     chart.data.labels.shift();
     chart.data.datasets[0].data.shift();
   }
 
   chart.update();
+}
 
+/* 🔥 LOG ONLY ABNORMAL EVENTS */
+function logAbnormalEvent(bpm, status) {
+
+  let now = new Date();
+  let date = now.toISOString().split("T")[0];
+  let time = now.toLocaleTimeString();
+
+  let eventRef = ref(db, "alerts/" + date + "/" + Date.now());
+
+  set(eventRef, {
+    bpm: bpm,
+    status: status,
+    time: time,
+    fullTimestamp: now.toLocaleString()
+  });
 }
 
 /* UPDATE BPM + STATUS */
@@ -135,6 +160,8 @@ function updateBPM(bpm) {
     alertText.innerText = "⚠ Low BPM Alert";
     alarm.play();
 
+    logAbnormalEvent(bpm, status);
+
   }
   else if (bpm > 100) {
 
@@ -143,6 +170,8 @@ function updateBPM(bpm) {
 
     alertText.innerText = "⚠ High BPM Alert";
     alarm.play();
+
+    logAbnormalEvent(bpm, status);
 
   }
   else {
@@ -155,34 +184,15 @@ function updateBPM(bpm) {
 
   statusText.innerText = status;
   stabilityText.innerText = stability;
-
 }
 
-/* SAVE HOURLY REPORT */
-function saveHourlyReport() {
-
-  let now = new Date();
-  let date = now.toISOString().split("T")[0];
-  let hour = now.getHours();
-
-  set(ref(db, "reports/" + date + "/" + hour), {
-
-    bpm: bpmText.innerText,
-    status: currentStatus,
-    timestamp: now.toLocaleString()
-
-  });
-
-}
-
-/* LOAD TODAY SUMMARY */
+/* 🔥 LOAD ALERT HISTORY (ONLY ABNORMAL EVENTS) */
 function loadTodaySummary() {
 
   let today = new Date().toISOString().split("T")[0];
+  const alertRef = ref(db, "alerts/" + today);
 
-  const reportRef = ref(db, "reports/" + today);
-
-  onValue(reportRef, (snapshot) => {
+  onValue(alertRef, (snapshot) => {
 
     const summary = document.getElementById("hourlySummary");
     summary.innerHTML = "";
@@ -194,8 +204,8 @@ function loadTodaySummary() {
       let li = document.createElement("li");
 
       li.innerText =
-        child.key +
-        ":00 - " +
+        data.time +
+        " - " +
         data.status +
         " (BPM " +
         data.bpm +
@@ -206,7 +216,6 @@ function loadTodaySummary() {
     });
 
   });
-
 }
 
 /* EXPORT PDF REPORT */
@@ -215,16 +224,15 @@ window.exportSummaryPDF = function () {
   const { jsPDF } = window.jspdf;
 
   let doc = new jsPDF();
-
   let today = new Date().toISOString().split("T")[0];
 
   doc.setFontSize(16);
-  doc.text("Cloud Health Monitoring Dashboard", 20, 20);
+  doc.text("Health Alert Report", 20, 20);
 
   doc.setFontSize(12);
   doc.text("Date : " + today, 20, 35);
 
-  doc.text("Hour      BPM      Health Condition", 20, 55);
+  doc.text("Time      Condition      BPM", 20, 55);
   doc.text("---------------------------------------", 20, 60);
 
   const summaryList = document.querySelectorAll("#hourlySummary li");
@@ -232,12 +240,9 @@ window.exportSummaryPDF = function () {
   let y = 75;
 
   summaryList.forEach(item => {
-
     doc.text(item.innerText, 20, y);
     y += 10;
-
   });
 
-  doc.save("Today_Health_Summary.pdf");
-
+  doc.save("Health_Alert_Report.pdf");
 };
