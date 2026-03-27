@@ -57,6 +57,7 @@ button:hover {
   transform: scale(1.05);
 }
 
+/* VALUE BOXES */
 .value-boxes {
   display: flex;
   justify-content: center;
@@ -66,27 +67,45 @@ button:hover {
   flex-wrap: wrap;
 }
 
-.charts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 30px;
-  margin: 40px 0;
+/* DASHBOARD CENTERING */
+#dashboard {
+  display: none;
+  flex-direction: column;
+  align-items: center;
 }
 
+/* CHART SECTION */
 .chart-box {
-  width: 320px;
+  width: 100%;
+  max-width: 800px;
+  margin: 30px auto;
   background: rgba(255, 255, 255, 0.1);
   padding: 20px;
   border-radius: 15px;
   box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
+/* NEW: CENTER CONTAINER */
+.chart-container {
+  width: 100%;
+  height: 300px;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* CANVAS FIX */
 canvas {
   width: 100% !important;
-  height: 200px !important;
+  height: 100% !important;
 }
 
+/* ALERT TEXT */
 #pulse-alert {
   margin-top: 10px;
   font-weight: bold;
@@ -94,7 +113,7 @@ canvas {
   text-align: center;
 }
 
-/* Blinking alert class */
+/* BLINK ALERT */
 .blink {
   animation: blinkAnim 1s steps(5, start) infinite;
 }

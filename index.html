@@ -10,7 +10,15 @@
 
   <!-- jsPDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    #ppgChart {
+      width: 100% !important;
+      height: 250px !important;
+    }
+  </style>
 </head>
+
 <body>
   <div class="overlay">
 
@@ -26,34 +34,40 @@
     <!-- DASHBOARD -->
     <div id="dashboard" style="display:none">
       <h1>Cloud Health Monitoring Dashboard</h1>
+
       <p>Timestamp : <span id="timestamp"></span></p>
+      
 
       <div class="value-boxes">
         <div>Current BPM : <span id="bpm">--</span></div>
-        <div>Health Condition : <span id="status">Waiting</span></div>
-        <div>PPG Stability : <span id="stability">--</span></div>
+        <div>Health Condition : <span id="status">No Signal</span></div>
+        <div>PPG Stability : <span id="stability">Disconnected</span></div>
       </div>
 
-      <p id="pulse-alert"></p>
+      
 
-      <!-- LIVE GRAPH -->
       <div class="chart-box">
-        <h3>Live PPG Waveform</h3>
-        <canvas id="ppgChart"></canvas>
-      </div>
+  <h3>Live PPG Waveform</h3>
 
-      <!-- TODAY SUMMARY -->
-      <h3>Today's Hourly Health Summary</h3>
+  <div class="chart-container">
+    <canvas id="ppgChart"></canvas>
+  </div>
+</div>
+
+      <!-- ALERT HISTORY -->
+      <h3>Today's Health Alerts</h3>
       <ul id="hourlySummary"></ul>
-      <button onclick="exportSummaryPDF()">Export Today Summary PDF</button>
+
+      <button onclick="exportSummaryPDF()">Export Health Report</button>
     </div>
   </div>
 
-  <audio id="alarm">
+  <audio id="alarm" preload="auto">
     <source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg">
   </audio>
 
-  <!-- Main Script -->
+  <!-- Script -->
   <script type="module" src="script.js"></script>
+
 </body>
 </html>

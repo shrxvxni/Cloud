@@ -1,26 +1,28 @@
 /* FIREBASE IMPORT */
 import { auth, db } from "./firebase-config.js";
 import { signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
-import { ref, onValue, set } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
+import { ref, onValue, set, get } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
 
-/* GLOBAL VARIABLES */
-let bpmText, statusText, stabilityText, alertText, alarm;
+/* GLOBAL */
+let bpmText, statusText, stabilityText, alertText, alarm, timestampText;
 let chart;
-let currentStatus = "Normal";
 
-/* 🔥 SMOOTHING BUFFER */
-let smoothBuffer = [];
+let currentStatus = "";
+let lastAlertTime = 0;
+let lastPPGTime = Date.now();
 
-/* 🔥 LAST DATA TIME (for connection check) */
-let lastUpdateTime = Date.now();
+/* SESSION FILTER */
+let sessionStartTime = Date.now();
 
-/* WAIT FOR PAGE LOAD */
+/* GRAPH INIT */
 document.addEventListener("DOMContentLoaded", () => {
+
   bpmText = document.getElementById("bpm");
   statusText = document.getElementById("status");
   stabilityText = document.getElementById("stability");
   alertText = document.getElementById("pulse-alert");
   alarm = document.getElementById("alarm");
+  timestampText = document.getElementById("timestamp");
 
   const ctx = document.getElementById("ppgChart").getContext("2d");
 
@@ -29,21 +31,26 @@ document.addEventListener("DOMContentLoaded", () => {
     data: {
       labels: [],
       datasets: [{
-        label: "PPG Signal",
         data: [],
         borderColor: "lime",
         borderWidth: 2,
         pointRadius: 0,
-        tension: 0.4
+        tension: 0.3,
+        fill: false
       }]
     },
     options: {
       animation: false,
       responsive: true,
-      plugins: { legend: { display: false } },
+      maintainAspectRatio: false,
       scales: {
-        x: { display: false },
-        y: { min: 200, max: 800 }
+        x: {
+          ticks: { display: false }
+        },
+        y: {
+          min: 300,
+          max: 800
+        }
       }
     }
   });
@@ -51,180 +58,164 @@ document.addEventListener("DOMContentLoaded", () => {
 
 /* LOGIN */
 window.login = function () {
-  let email = document.getElementById("email").value;
-  let password = document.getElementById("password").value;
+
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
 
   signInWithEmailAndPassword(auth, email, password)
     .then(() => {
       document.getElementById("loginPage").style.display = "none";
       document.getElementById("dashboard").style.display = "block";
-
-      startClock();
       startMonitoring();
-      loadTodaySummary();
     })
-    .catch((error) => {
-      document.getElementById("loginError").innerText = error.message;
-    });
+    .catch(e => alert(e.message));
 };
 
-/* LIVE CLOCK */
-function startClock() {
-  setInterval(() => {
-    let now = new Date();
-    document.getElementById("timestamp").innerText = now.toLocaleString();
-  }, 1000);
-}
-
-/* START MONITORING */
+/* MONITORING */
 function startMonitoring() {
+
   const bpmRef = ref(db, "sensor/bpm");
   const ppgRef = ref(db, "sensor/ppg");
 
-  onValue(bpmRef, (snapshot) => {
-    let bpm = snapshot.val();
-    if (bpm != null) {
-      lastUpdateTime = Date.now();
-      updateBPM(bpm);
-    }
+  /* BPM */
+  onValue(bpmRef, snap => {
+    const bpm = snap.val();
+    if (bpm) updateBPM(bpm);
   });
 
-  onValue(ppgRef, (snapshot) => {
-    let ppg = snapshot.val();
-    if (ppg != null) {
-      lastUpdateTime = Date.now();
+  /* PPG (REAL DATA) */
+  onValue(ppgRef, snap => {
+    const ppg = snap.val();
+    if (ppg !== null) {
+      lastPPGTime = Date.now();
       updateWave(ppg);
     }
   });
 
-  // 🔥 NO SIGNAL DETECTION
+  /* CONNECTION CHECK */
   setInterval(() => {
-    if (Date.now() - lastUpdateTime > 5000) {
+    if (Date.now() - lastPPGTime > 6000) {
       bpmText.innerText = "--";
       statusText.innerText = "No Signal";
       stabilityText.innerText = "Disconnected";
-      alertText.innerText = "⚠ Sensor not connected";
+      timestampText.innerText = "--";
+
+      if (alertText) alertText.innerText = "⚠ Sensor not connected";
     }
   }, 2000);
 }
 
-/* 🔥 SMOOTH WAVEFORM */
-function updateWave(ppg) {
-  if (!chart) return;
+/* WAVEFORM */
+function updateWave(ppgValue) {
 
-  // Moving average smoothing
-  smoothBuffer.push(ppg);
-  if (smoothBuffer.length > 5) smoothBuffer.shift();
-  let avg = smoothBuffer.reduce((a, b) => a + b, 0) / smoothBuffer.length;
+  const now = new Date();
+  const timeLabel = now.toLocaleTimeString();
 
-  // Sliding window
-  chart.data.labels.push(chart.data.labels.length);
-  chart.data.datasets[0].data.push(avg);
+  chart.data.labels.push(timeLabel);
+  chart.data.datasets[0].data.push(ppgValue);
 
+  /* LENGTHY GRAPH (300 points) */
   if (chart.data.labels.length > 300) {
     chart.data.labels.shift();
     chart.data.datasets[0].data.shift();
   }
 
-  chart.update("none"); // smoother scrolling
+  chart.update("none");
 }
 
-/* 🔥 LOG ONLY VALID ABNORMAL EVENTS */
-function logAbnormalEvent(bpm, status) {
-  if (bpm === 0 || bpm === null || bpm === undefined) return; // ❌ prevent fake logs
+/* ALERT LOG */
+function logAlert(bpm, status) {
 
-  let now = new Date();
-  let date = now.toISOString().split("T")[0];
-  let time = now.toLocaleTimeString();
+  const now = Date.now();
 
-  let eventRef = ref(db, "alerts/" + date + "/" + Date.now());
+  if (now - lastAlertTime < 15000) return;
 
-  set(eventRef, {
+  lastAlertTime = now;
+
+  const d = new Date();
+  const date = d.toISOString().split("T")[0];
+
+  set(ref(db, "alerts/" + date + "/" + now), {
     bpm: bpm,
     status: status,
-    time: time,
-    fullTimestamp: now.toLocaleString()
+    full: d.toLocaleString(),
+    timestamp: now
   });
 }
 
-/* UPDATE BPM + STATUS */
+/* BPM LOGIC */
 function updateBPM(bpm) {
-  // ❌ Ignore invalid BPM values
-  if (bpm === 0 || bpm === null || bpm === undefined) {
-    bpmText.innerText = "--";
-    statusText.innerText = "No Signal";
-    stabilityText.innerText = "Disconnected";
-    alertText.innerText = "⚠ Sensor not connected";
-    return;
-  }
+
+  const now = new Date();
+  const timeString = now.toLocaleTimeString();
 
   bpmText.innerText = bpm;
+  timestampText.innerText = timeString;
 
   let status = "Normal";
-  let stability = "Stable";
 
-  if (bpm < 60) {
-    status = "Bradycardia";
-    stability = "Unstable";
-    alertText.innerText = "⚠ Low BPM Alert";
-    alarm.play();
-    logAbnormalEvent(bpm, status);
-  }
-  else if (bpm > 100) {
-    status = "Tachycardia";
-    stability = "Unstable";
-    alertText.innerText = "⚠ High BPM Alert";
-    alarm.play();
-    logAbnormalEvent(bpm, status);
-  }
-  else {
-    alertText.innerText = "PPG Stable";
+  if (bpm < 60) status = "Bradycardia";
+  else if (bpm > 100) status = "Tachycardia";
+
+  statusText.innerText = status;
+  stabilityText.innerText = status === "Normal" ? "Stable" : "Unstable";
+
+  if (status !== currentStatus && status !== "Normal") {
+    alarm.play().catch(() => {});
+    logAlert(bpm, status);
   }
 
   currentStatus = status;
-  statusText.innerText = status;
-  stabilityText.innerText = stability;
 }
 
-/* 🔥 LOAD ALERT HISTORY */
-function loadTodaySummary() {
-  let today = new Date().toISOString().split("T")[0];
-  const alertRef = ref(db, "alerts/" + today);
+/* PDF EXPORT */
+window.exportSummaryPDF = async function () {
 
-  onValue(alertRef, (snapshot) => {
-    const summary = document.getElementById("hourlySummary");
-    summary.innerHTML = "";
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
 
-    snapshot.forEach((child) => {
-      let data = child.val();
-      let li = document.createElement("li");
-      li.innerText = data.time + " - " + data.status + " (BPM " + data.bpm + ")";
-      summary.appendChild(li);
+  let y = 10;
+  doc.text("Health Alert Report", 10, y);
+  y += 10;
+
+  const snap = await get(ref(db, "alerts"));
+
+  if (!snap.exists()) {
+    doc.text("No alerts", 10, y);
+    doc.save("Health_Report.pdf");
+    return;
+  }
+
+  const data = snap.val();
+  let found = false;
+
+  Object.values(data).forEach(day => {
+    Object.values(day).forEach(alert => {
+
+      if (!alert.timestamp || alert.timestamp < sessionStartTime) return;
+
+      if (alert.status !== "Normal") {
+
+        found = true;
+
+        doc.text(
+          `${alert.full} | ${alert.status} | BPM: ${alert.bpm}`,
+          10, y
+        );
+
+        y += 8;
+
+        if (y > 280) {
+          doc.addPage();
+          y = 10;
+        }
+      }
     });
   });
-}
 
-/* EXPORT PDF */
-window.exportSummaryPDF = function () {
-  const { jsPDF } = window.jspdf;
-  let doc = new jsPDF();
-  let today = new Date().toISOString().split("T")[0];
+  if (!found) {
+    doc.text("No abnormal alerts in this session", 10, y);
+  }
 
-  doc.setFontSize(16);
-  doc.text("Health Alert Report", 20, 20);
-
-  doc.setFontSize(12);
-  doc.text("Date : " + today, 20, 35);
-  doc.text("Time      Condition      BPM", 20, 55);
-  doc.text("---------------------------------------", 20, 60);
-
-  const summaryList = document.querySelectorAll("#hourlySummary li");
-  let y = 75;
-
-  summaryList.forEach(item => {
-    doc.text(item.innerText, 20, y);
-    y += 10;
-  });
-
-  doc.save("Health_Alert_Report.pdf");
+  doc.save("Health_Report.pdf");
 };
